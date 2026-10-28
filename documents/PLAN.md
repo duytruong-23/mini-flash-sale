@@ -144,12 +144,12 @@ com.example.flashsale
 ### Phase 1 — Khởi tạo project & hạ tầng
 
 - [ ] Tạo project Maven Spring Boot với các dependency ở mục 1.
-- [ ] `docker-compose.yml`: kafka (KRaft, single node, listener `PLAINTEXT://localhost:9092` cho host), redis, postgres, kafka-ui (port 8081), redisinsight (port 5540).
+- [ ] Docker Compose trong `infra/` (mỗi service một thư mục `infra/kafka`, `infra/redis`, `infra/postgres`; `infra/docker-compose.yml` gộp tất cả): kafka (KRaft, single node, listener `PLAINTEXT://localhost:9092` cho host), redis, postgres, kafka-ui (port 8081), redisinsight (port 5540).
 - [ ] `application.yml` trỏ tới các service local; profile `test` cho Testcontainers.
 - [ ] Flyway migration `V1__init.sql`.
 - [ ] Health check qua `/actuator/health`.
 
-**DoD:** `docker compose up -d` + `./mvnw spring-boot:run` khởi động không lỗi; health = UP; Kafka UI truy cập được.
+**DoD:** `docker compose -f infra/docker-compose.yml up -d` + `./mvnw spring-boot:run` khởi động không lỗi; health = UP; Kafka UI truy cập được.
 
 ### Phase 2 — Redis: tồn kho & rate limit
 

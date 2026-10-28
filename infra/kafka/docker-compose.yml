@@ -24,33 +24,6 @@ services:
       timeout: 10s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    container_name: flashsale-redis
-    ports:
-      # Override with REDIS_PORT if 6379 is already taken on the host (same variable is read by the app).
-      - "${REDIS_PORT:-6379}:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  postgres:
-    image: postgres:16-alpine
-    container_name: flashsale-postgres
-    ports:
-      - "5432:5432"
-    environment:
-      POSTGRES_DB: flashsale
-      POSTGRES_USER: flashsale
-      POSTGRES_PASSWORD: flashsale
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U flashsale -d flashsale"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   kafka-ui:
     image: provectuslabs/kafka-ui:v0.7.2
     container_name: flashsale-kafka-ui
@@ -62,11 +35,3 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
-
-  redisinsight:
-    image: redis/redisinsight:latest
-    container_name: flashsale-redisinsight
-    ports:
-      - "5540:5540"
-    depends_on:
-      - redis

@@ -18,11 +18,11 @@
 ### Phase 1 — Project setup & infrastructure
 - [x] `git init` (GAPS G12) — repo already existed with remote `origin`
 - [x] Maven project, Spring Boot 4.1.2, dependencies from PLAN §1
-- [x] `docker-compose.yml`: kafka (KRaft), redis, postgres, kafka-ui (8081), redisinsight (5540)
+- [x] Docker Compose in `infra/` (one folder per service + combined `infra/docker-compose.yml`): kafka (KRaft) + kafka-ui (8081), redis + redisinsight (5540), postgres
 - [x] `application.yml` for local services + `test` profile for Testcontainers
 - [x] Flyway `V1__init.sql`
 - [x] `/actuator/health` = UP
-- **DoD:** `docker compose up -d` + `./mvnw spring-boot:run` start cleanly; health UP; Kafka UI reachable
+- **DoD:** `docker compose -f infra/docker-compose.yml up -d` + `./mvnw spring-boot:run` start cleanly; health UP; Kafka UI reachable
 
 ### Phase 2 — Redis: stock & rate limit
 - [ ] `StockService` + `reserve_stock.lua`, return codes → business exceptions
@@ -67,6 +67,18 @@ Newest first. One entry per implementation session.
 - **Issues / open questions:** blockers, new gaps (add to GAPS.md if deferred)
 - **Commit:** `phase-N: ...` (hash)
 -->
+
+### 2026-10-28 — Phase 1: split Docker Compose into `infra/`
+- **Done:** replaced root `docker-compose.yml` with:
+  - `infra/kafka/docker-compose.yml` — kafka + kafka-ui
+  - `infra/redis/docker-compose.yml` — redis + redisinsight (`REDIS_PORT` still supported)
+  - `infra/postgres/docker-compose.yml` — postgres
+  - `infra/docker-compose.yml` — project `mini-flash-sale`, pulls in all three via `include:`
+  Service definitions are unchanged (same images, ports, container names, healthchecks).
+- **Tests:** no Java change; `./mvnw test` not re-run. Manual: combined stack up → all healthy, Kafka UI cluster online (1 broker), Redis PONG, Postgres accepting; app on JDK 25 → `/actuator/health` UP (db, redis), 0 WARN/ERROR lines. Each folder also started on its own (7 rounds).
+- **Deviations from plan:** PLAN.md Phase 1 compose bullet and DoD command edited to point at `infra/` (user request). Postgres got its own folder too, for a consistent layout.
+- **Issues / open questions:** in the first per-folder round, `flashsale-redis` exited with code 1 right after the combined stack was taken down. Not reproduced in 6 later rounds; its logs were lost when `down` removed the container. Treating it as a one-off; if it recurs, check `docker logs flashsale-redis` before running `down`.
+- **Commit:** `phase-1: split Docker Compose into infra/ folders`
 
 ### 2026-10-28 — Phase 1: IntelliJ + Maven only
 - **Done:** removed Eclipse and VS Code entries from `.gitignore`; deleted generated Eclipse metadata (`.project`, `.classpath`, `.factorypath`, `.settings/`).

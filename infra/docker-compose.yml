@@ -1,0 +1,8 @@
+# Whole local stack:      docker compose -f infra/docker-compose.yml up -d --wait
+# One part on its own:    docker compose -f infra/kafka/docker-compose.yml up -d --wait
+name: mini-flash-sale
+
+include:
+  - kafka/docker-compose.yml
+  - redis/docker-compose.yml
+  - postgres/docker-compose.yml
