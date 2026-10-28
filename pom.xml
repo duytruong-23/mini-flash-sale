@@ -18,7 +18,7 @@
     <description>Mini flash sale with Spring Boot, Kafka and Redis</description>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
     </properties>
 
     <dependencies>

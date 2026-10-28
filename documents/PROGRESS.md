@@ -68,6 +68,13 @@ Newest first. One entry per implementation session.
 - **Commit:** `phase-N: ...` (hash)
 -->
 
+### 2026-10-28 — Phase 1: switch to Java 25
+- **Done:** `pom.xml` `java.version` 21 → 25; PLAN §1 "Ngôn ngữ" row → Java 25 (LTS).
+- **Tests:** `./mvnw clean test` on JDK 25.0.5 → 2 run, 0 failures, 0 errors. Class files are version 69 (Java 25).
+- **Deviations from plan:** PLAN.md edited (user request: originally asked for Java 24; chose Java 25 LTS since 24 is out of support since Sept 2025).
+- **Issues / open questions:** the machine-wide `JAVA_HOME` still points to JDK 21, and building with it now fails (`release version 25 not supported`). Set `JAVA_HOME=C:\Program Files\Java\jdk-25.0.5.0.2` before running `./mvnw`.
+- **Commit:** `phase-1: target Java 25 LTS`
+
 ### 2026-10-28 — Phase 1
 - **Done:**
   - `pom.xml` (Boot 4.1.2 parent, Java 21, starters from PLAN §1, Lombok annotation processor) + Maven wrapper 3.9.16
