@@ -68,6 +68,13 @@ Newest first. One entry per implementation session.
 - **Commit:** `phase-N: ...` (hash)
 -->
 
+### 2026-10-28 — Phase 1: IntelliJ + Maven only
+- **Done:** removed Eclipse and VS Code entries from `.gitignore`; deleted generated Eclipse metadata (`.project`, `.classpath`, `.factorypath`, `.settings/`).
+- **Tests:** no code change; not re-run.
+- **Deviations from plan:** none.
+- **Issues / open questions:** a Java language server based on Eclipse JDT (jdtls) recreates those files whenever it imports the Maven project. They are no longer ignored, so if they reappear they show as untracked — delete them, don't commit them.
+- **Commit:** `phase-1: drop Eclipse and VS Code ignores (IntelliJ + Maven only)`
+
 ### 2026-10-28 — Phase 1: switch to Java 25
 - **Done:** `pom.xml` `java.version` 21 → 25; PLAN §1 "Ngôn ngữ" row → Java 25 (LTS).
 - **Tests:** `./mvnw clean test` on JDK 25.0.5 → 2 run, 0 failures, 0 errors. Class files are version 69 (Java 25).

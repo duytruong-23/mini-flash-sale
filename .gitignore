@@ -7,15 +7,6 @@ target/
 *.ipr
 *.iws
 
-### VS Code ###
-.vscode/
-
-### Eclipse ###
-.classpath
-.project
-.settings/
-.factorypath
-
 ### OS ###
 .DS_Store
 Thumbs.db
