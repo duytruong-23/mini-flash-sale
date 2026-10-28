@@ -22,7 +22,7 @@
 
 ## Infrastructure / configuration
 
-### G4. Kafka advertised listener unreachable from Kafka UI
+### G4. Kafka advertised listener unreachable from Kafka UI — ✅ resolved in Phase 1
 **Where:** Phase 1 — compose only defines `PLAINTEXT://localhost:9092`.
 **Problem:** Kafka UI runs in the Docker network; a broker advertising `localhost` is unreachable from it.
 **Fix:** two listeners — `EXTERNAL://localhost:9092` for the host app, `INTERNAL://kafka:29092` for containers.
@@ -46,4 +46,4 @@
 - **G9.** Rate limiter `INCR` then `EXPIRE` is not atomic. Since the key contains `epochMinute`, the worst case is a key without TTL (memory leak), not a locked-out user. Could use a Lua script or `SET key 0 EX 60 NX` + `INCR`.
 - **G10.** Keep `orders.created.DLT` partitions ≥ source partitions: `DeadLetterPublishingRecoverer` publishes to the same partition number by default.
 - **G11.** Redis has no persistence in compose → restart loses stock and buyers. Enable AOF (`--appendonly yes`) or document it as the main trade-off in the README.
-- **G12.** Project folder is not a git repo yet; §5 rule 6 (commit per phase) needs `git init` first.
+- **G12.** ~~Project folder is not a git repo yet~~ — ✅ not an issue: the repo already existed (remote `origin`).

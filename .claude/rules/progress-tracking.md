@@ -9,7 +9,8 @@ Update `documents/PROGRESS.md` before reporting back to the user:
 1. **Checklist** — tick (`- [x]`) each item that is implemented *and* covered by passing tests. Do not tick partial work.
 2. **Overview table** — set the phase status:
    - ⬜ not started · 🟡 in progress · ✅ done (all items ticked, `./mvnw test` passes, DoD met, reviewed by the user) · ⛔ blocked
-   - Fill the `Commit` column with the short hash once the `phase-N: ...` commit exists.
+   - Fill the `Commit` column with the `phase-N: ...` commit subject (the hash is found with `git log`; a file can't contain the hash of the commit that adds it).
+   - A finished phase waiting for the user's review is `🟡 awaiting review`.
 3. **Log** — add one entry at the top of the Log section (newest first), using the template in the file:
    - **Done:** files/classes implemented
    - **Tests:** `./mvnw test` result with pass/fail counts — report failures honestly

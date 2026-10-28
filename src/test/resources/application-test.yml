@@ -1,0 +1,11 @@
+# Profile for integration tests. Connection details (datasource, Redis, Kafka) are
+# injected from Testcontainers via @ServiceConnection — see TestcontainersConfiguration.
+spring:
+  kafka:
+    consumer:
+      auto-offset-reset: earliest
+
+logging:
+  level:
+    org.testcontainers: INFO
+    org.apache.kafka: WARN
