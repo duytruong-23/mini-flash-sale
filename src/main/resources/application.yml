@@ -20,6 +20,11 @@ spring:
   kafka:
     bootstrap-servers: localhost:9092
 
+flashsale:
+  rate-limit:
+    max-requests: 5
+    window: 60s
+
 management:
   endpoints:
     web:

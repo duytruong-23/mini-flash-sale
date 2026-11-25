@@ -7,8 +7,8 @@
 
 | Phase | Title                              | Status | Commit |
 | ----- | ---------------------------------- | ------ | ------ |
-| 1     | Project setup & infrastructure     | 🟡 awaiting review | `phase-1: project setup & infrastructure` |
-| 2     | Redis: stock & rate limit          | ⬜     |        |
+| 1     | Project setup & infrastructure     | ✅     | `phase-1: project setup & infrastructure` (+ 4 follow-ups) |
+| 2     | Redis: stock & rate limit          | 🟡 awaiting review | `phase-2: redis stock reservation & rate limit` |
 | 3     | Kafka producer & Order consumer    | ⬜     |        |
 | 4     | Notification consumer, retry & DLT | ⬜     |        |
 | 5     | Load test & README                 | ⬜     |        |
@@ -25,12 +25,12 @@
 - **DoD:** `docker compose -f infra/docker-compose.yml up -d` + `./mvnw spring-boot:run` start cleanly; health UP; Kafka UI reachable
 
 ### Phase 2 — Redis: stock & rate limit
-- [ ] `StockService` + `reserve_stock.lua`, return codes → business exceptions
-- [ ] `RateLimiter` fixed window
-- [ ] `AdminController` (`POST /admin/sales`), `StockController`
-- [ ] `OrderController` + `OrderService` (reserve only, 202 with `orderId`)
-- [ ] Integration test: 200 threads / stock 50 → exactly 50 succeed, final stock 0
-- [ ] Integration test: same user buys twice → second gets 409
+- [x] `StockService` + `reserve_stock.lua`, return codes → business exceptions
+- [x] `RateLimiter` fixed window
+- [x] `AdminController` (`POST /admin/sales`), `StockController`
+- [x] `OrderController` + `OrderService` (reserve only, 202 with `orderId`)
+- [x] Integration test: 200 threads / stock 50 → exactly 50 succeed, final stock 0
+- [x] Integration test: same user buys twice → second gets 409
 - **DoD:** tests pass, no overselling
 
 ### Phase 3 — Kafka producer & Order consumer
@@ -67,6 +67,29 @@ Newest first. One entry per implementation session.
 - **Issues / open questions:** blockers, new gaps (add to GAPS.md if deferred)
 - **Commit:** `phase-N: ...` (hash)
 -->
+
+### 2026-11-25 — Phase 2
+- **Done:**
+  - `scripts/reserve_stock.lua` (PLAN §3.2) loaded as `RedisScript<Long>` in `config/RedisConfig`
+  - `service/StockService` — `initSale` (set stock, delete buyers), `reserve` (Lua; -3/-2/-1 → `FlashSaleException` with `ErrorCode` SALE_NOT_FOUND / ALREADY_PURCHASED / SOLD_OUT), `remaining`
+  - `service/RateLimiter` — fixed window `rl:{userId}:{windowIndex}`, INCR + EXPIRE when count = 1, limit from `config/FlashSaleProperties` (`flashsale.rate-limit.max-requests: 5`, `window: 60s`); takes a `Clock` bean (declared in `FlashSaleApplication`)
+  - `service/OrderService` — rate limit → reserve → new `orderId` (no Kafka yet)
+  - `api/AdminController` (`POST /admin/sales` → 201), `api/StockController` (`GET /products/{id}/stock`), `api/OrderController` (`POST /orders` → 202 `{orderId}`), DTO records with Bean Validation, `api/GlobalExceptionHandler` (extends `ResponseEntityExceptionHandler`; business errors → `ProblemDetail` with a `code` property)
+  - Tests: `AbstractIntegrationTest` (shared `@SpringBootTest(RANDOM_PORT)` setup, so all classes reuse one context and one set of containers; `FlashSaleApplicationTests` now extends it), `OrderFlowIntegrationTest` (real HTTP), `RateLimiterTest` (pinned clock)
+- **Tests:** `./mvnw test` → 12 run, 0 failures, 0 errors; then 5 consecutive full runs all green. `concurrentBuyersNeverOversell`: 200 threads released by a latch, stock 50 → exactly 50 × 202 with distinct `orderId`s, 150 × 409 `SOLD_OUT`, stock 0, SCARD buyers 50. Also covered: same user twice → 409 `ALREADY_PURCHASED` (`application/problem+json`), unknown sale → 404, stock endpoint, admin reset clears buyers, invalid bodies → 400, rate limit 5/min then `RATE_LIMITED`, TTL set, next window fresh, users independent.
+- **Deviations from plan:**
+  - One `FlashSaleException` + `ErrorCode` enum instead of one exception class per error — less code, same mapping.
+  - The 429 path is tested at service level with a fixed `Clock` rather than over HTTP, so a test can't flake when it straddles a minute boundary.
+  - Test profile sets `server.tomcat.accept-count: 500`: with the default 100, one of the first runs failed with `ConnectException` (200 simultaneous connects on Windows). Not a stock bug.
+- **Issues / open questions:** the same accept-queue limit will matter for the Phase 5 k6 run (1000 VUs) against the real app; decide then whether to raise it in `application.yml`.
+- **Commit:** `phase-2: redis stock reservation & rate limit` (hash: see `git log`)
+
+### 2026-11-25 — Phase 1 reviewed
+- **Done:** user approved Phase 1 → ✅. Also part of Phase 1 but missing from this log: commit `phase-1: keep LF line endings for mvnw and shell scripts` (`bda316a`).
+- **Tests:** n/a.
+- **Deviations from plan:** none.
+- **Issues / open questions:** none.
+- **Commit:** not committed separately (included in the Phase 2 commit).
 
 ### 2026-10-28 — Phase 1: split Docker Compose into `infra/`
 - **Done:** replaced root `docker-compose.yml` with:

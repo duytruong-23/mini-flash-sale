@@ -31,6 +31,7 @@
 - **Race condition check-then-act**: `GET stock` rồi `DECR` ở 2 lệnh riêng → hai request cùng thấy stock = 1 → oversell. Đây là lý do cần thao tác atomic.
 - **Lua script trong Redis**: toàn bộ script chạy atomic, không lệnh nào chen vào giữa. Gom nhiều bước (check stock, check buyer, DECR, SADD) thành một đơn vị.
 - So sánh các cách đảm bảo atomic trong Redis:
+
   | Cách | Ưu | Nhược |
   |---|---|---|
   | `DECR` đơn lẻ, kiểm tra kết quả < 0 rồi `INCR` lại | Đơn giản | Không kết hợp được nhiều điều kiện |
