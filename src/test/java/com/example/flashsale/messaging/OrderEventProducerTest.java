@@ -29,7 +29,7 @@ class OrderEventProducerTest {
     final FlashSaleProperties properties = new FlashSaleProperties(
             new FlashSaleProperties.RateLimit(5, Duration.ofSeconds(60)),
             new FlashSaleProperties.Kafka("orders.created", "orders.created.DLT", 3,
-                    Duration.ofMillis(200), Duration.ofHours(24)));
+                    Duration.ofMillis(200), Duration.ofHours(24), 3, Duration.ofSeconds(1)));
 
     final OrderCreatedEvent event = new OrderCreatedEvent(UUID.randomUUID(), "alice", "p1", Instant.now());
 

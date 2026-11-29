@@ -9,8 +9,8 @@
 | ----- | ---------------------------------- | ------ | ------ |
 | 1     | Project setup & infrastructure     | ✅     | `phase-1: project setup & infrastructure` (+ 4 follow-ups) |
 | 2     | Redis: stock & rate limit          | ✅     | `phase-2: redis stock reservation & rate limit` |
-| 3     | Kafka producer & Order consumer    | 🟡 awaiting review | `phase-3: kafka producer & order persistence consumer` |
-| 4     | Notification consumer, retry & DLT | ⬜     |        |
+| 3     | Kafka producer & Order consumer    | ✅     | `phase-3: kafka producer & order persistence consumer` |
+| 4     | Notification consumer, retry & DLT | 🟡 awaiting review | `phase-4: notification consumer with retry & DLT` |
 | 5     | Load test & README                 | ⬜     |        |
 
 ## Checklist
@@ -43,10 +43,10 @@
 - **DoD:** tests pass; messages visible in Kafka UI
 
 ### Phase 4 — Notification consumer, retry & DLT
-- [ ] `NotificationConsumer` (group `notification-service`)
-- [ ] Error handler: 3 retries, 1s backoff → `orders.created.DLT`
-- [ ] `DltLoggingConsumer` logs WARN
-- [ ] Test: user `fail-xyz` → message in DLT, order still saved in DB
+- [x] `NotificationConsumer` (group `notification-service`)
+- [x] Error handler: 3 retries, 1s backoff → `orders.created.DLT`
+- [x] `DltLoggingConsumer` logs WARN
+- [x] Test: user `fail-xyz` → message in DLT, order still saved in DB
 - **DoD:** tests pass; README explains why the Order consumer is unaffected
 
 ### Phase 5 — Load test & README
@@ -67,6 +67,31 @@ Newest first. One entry per implementation session.
 - **Issues / open questions:** blockers, new gaps (add to GAPS.md if deferred)
 - **Commit:** `phase-N: ...` (hash)
 -->
+
+### 2026-11-29 — Phase 4
+- **Done:**
+  - `messaging/NotificationConsumer` (group `notification-service`) — logs "Sending email to {userId} for order {orderId}"; throws for user ids starting with `fail-`
+  - `config/KafkaConfig` — second listener factory `notificationContainerFactory`: `DefaultErrorHandler` + `DeadLetterPublishingRecoverer` → `orders.created.DLT` (same partition), `FixedBackOff(1000, 3)`. The error handler is built inside the factory method, not declared as a bean, so Boot doesn't also attach it to its default factory.
+  - `messaging/DltLoggingConsumer` (group `dlt-logger`, Boot's default factory) — logs each dead letter at WARN with original topic and exception message from the DLT headers
+  - `FlashSaleProperties.Kafka` + `application.yml`: `notification-retries: 3`, `notification-backoff: 1s`
+  - `README.md` (new, Phase 5 completes it) — section "Why a failing notification does not affect order persistence"
+- **Tests:** `./mvnw clean test` → 26 run, 0 failures, 0 errors; then 2 more full runs green. New: `NotificationDltIntegrationTest` — order by `fail-xyz-<uuid>` is in Postgres within 10s, and its record appears in the DLT within 20s (read with a throwaway consumer group) with key = userId, `kafka_dlt-original-topic = orders.created`, and an exception message containing "Simulated email failure". Log shows 4 attempts ~1.1s apart, then the dead-letter WARN.
+  Manual, against the local stack: a normal order and a `fail-xyz-…` order → both 202 and both persisted. Mid-retry snapshot in Kafka UI showed `order-service` lag 0 while `notification-service` lag 1 and the DLT was still empty. After the retries: `orders.created.DLT` has 1 message, `DltLoggingConsumer` logged it, and all three groups are at lag 0.
+- **Deviations from plan:**
+  - The DLT partition is set explicitly with a destination resolver (`dltTopic`, same partition) rather than relying on the recoverer's default topic-name suffix.
+  - README.md is created now (PLAN puts it in Phase 5) because the Phase 4 DoD asks for the explanation there. It holds only that section plus a work-in-progress note.
+- **Issues / open questions:**
+  - When `notification-service` first joined on the local stack, it emailed the 3 orders from the Phase 3 manual check: a new group starts at `auto-offset-reset: earliest`. Expected; worth one line in the README trade-offs (Phase 5).
+  - A failing notification blocks later notifications on the same partition for ~3s while it retries (blocking retries). That's fine at this scale; non-blocking retry topics would avoid it. Not needed now.
+  - G6 (order consumer error handling) and G7 (poison pill) are still open. A record that can't be deserialized would now loop in all three consumers.
+- **Commit:** `phase-4: notification consumer with retry & DLT` (hash: see `git log`)
+
+### 2026-11-29 — Phase 3 reviewed
+- **Done:** user approved Phase 3 → ✅.
+- **Tests:** n/a.
+- **Deviations from plan:** none.
+- **Issues / open questions:** none.
+- **Commit:** included in the Phase 4 commit.
 
 ### 2026-11-29 — Phase 3
 - **Done:**

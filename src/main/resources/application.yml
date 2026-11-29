@@ -48,6 +48,8 @@ flashsale:
     partitions: 3
     send-timeout: 5s
     dedup-ttl: 24h
+    notification-retries: 3
+    notification-backoff: 1s
 
 management:
   endpoints:
