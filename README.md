@@ -53,8 +53,6 @@ docker compose -f infra/docker-compose.yml up -d --wait
 
 - `JAVA_HOME` must point to a JDK 25 when running `./mvnw`.
 - If port 6379 is taken, set `REDIS_PORT` (e.g. `REDIS_PORT=6380`) for **both** commands.
-- If the IDE also compiles the project (e.g. an Eclipse-based Java language server), use `./mvnw clean spring-boot:run`.
-  That compiler skips Lombok and can leave broken classes in `target/`.
 - UIs: Kafka UI http://localhost:8081, RedisInsight http://localhost:5540, health http://localhost:8080/actuator/health.
 
 ```bash
