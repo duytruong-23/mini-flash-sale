@@ -19,11 +19,35 @@ spring:
 
   kafka:
     bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        enable.idempotence: true
+        # How long send() may block waiting for metadata when the broker is unreachable
+        # (default 60s). Worst-case request time is this + flashsale.kafka.send-timeout.
+        max.block.ms: 3000
+        # Consumers read the type from spring.json.value.default.type, not from a class-name header.
+        spring.json.add.type.headers: false
+    consumer:
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+      properties:
+        spring.json.value.default.type: com.example.flashsale.messaging.OrderCreatedEvent
+        spring.json.trusted.packages: com.example.flashsale.messaging
 
 flashsale:
   rate-limit:
     max-requests: 5
     window: 60s
+  kafka:
+    orders-topic: orders.created
+    dlt-topic: orders.created.DLT
+    partitions: 3
+    send-timeout: 5s
+    dedup-ttl: 24h
 
 management:
   endpoints:

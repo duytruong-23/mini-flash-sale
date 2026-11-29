@@ -27,8 +27,9 @@ import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
-/** Order flow over real HTTP against Redis in a container. */
+/** Order flow over real HTTP against Redis, Kafka and Postgres in containers. */
 class OrderFlowIntegrationTest extends AbstractIntegrationTest {
 
     @LocalServerPort
@@ -92,6 +93,14 @@ class OrderFlowIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(remaining()).isZero();
         assertThat(redis.opsForSet().size("sale:" + productId + ":buyers")).isEqualTo(stock);
+
+        // Every accepted order reaches Postgres through Kafka, exactly once.
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            JsonNode stats = body(get("/admin/stats/" + productId));
+            assertThat(stats.get("remaining").asLong()).isZero();
+            assertThat(stats.get("buyers").asLong()).isEqualTo(stock);
+            assertThat(stats.get("ordersInDb").asLong()).isEqualTo(stock);
+        });
     }
 
     @Test

@@ -16,6 +16,7 @@ public class StockService {
 
     private final StringRedisTemplate redis;
     private final RedisScript<Long> reserveStockScript;
+    private final RedisScript<Long> releaseStockScript;
 
     /** Starts (or restarts) a sale: sets the stock and forgets previous buyers. */
     public void initSale(String productId, int stock) {
@@ -47,6 +48,23 @@ public class StockService {
         }
         log.info("Stock reserved: product={} user={} remaining={}", productId, userId, code);
         return code;
+    }
+
+    /**
+     * Gives the user's unit back (compensation when the order could not be published).
+     * Does nothing if the user is not a buyer, so calling it twice is safe.
+     */
+    public void release(String productId, String userId) {
+        Long released = redis.execute(releaseStockScript,
+                List.of(stockKey(productId), buyersKey(productId)), userId);
+        log.info("Stock released: product={} user={} released={}", productId, userId,
+                Long.valueOf(1).equals(released));
+    }
+
+    /** Number of users who reserved a unit of this product (SCARD of the buyers set). */
+    public long buyerCount(String productId) {
+        Long size = redis.opsForSet().size(buyersKey(productId));
+        return size == null ? 0 : size;
     }
 
     /** @throws FlashSaleException SALE_NOT_FOUND if the sale was never initialised */

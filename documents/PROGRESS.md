@@ -8,8 +8,8 @@
 | Phase | Title                              | Status | Commit |
 | ----- | ---------------------------------- | ------ | ------ |
 | 1     | Project setup & infrastructure     | ✅     | `phase-1: project setup & infrastructure` (+ 4 follow-ups) |
-| 2     | Redis: stock & rate limit          | 🟡 awaiting review | `phase-2: redis stock reservation & rate limit` |
-| 3     | Kafka producer & Order consumer    | ⬜     |        |
+| 2     | Redis: stock & rate limit          | ✅     | `phase-2: redis stock reservation & rate limit` |
+| 3     | Kafka producer & Order consumer    | 🟡 awaiting review | `phase-3: kafka producer & order persistence consumer` |
 | 4     | Notification consumer, retry & DLT | ⬜     |        |
 | 5     | Load test & README                 | ⬜     |        |
 
@@ -34,12 +34,12 @@
 - **DoD:** tests pass, no overselling
 
 ### Phase 3 — Kafka producer & Order consumer
-- [ ] `KafkaConfig`: topics, producer/consumer factories, container factory `AckMode.MANUAL`
-- [ ] `OrderEventProducer` with `send().get(timeout)` + Redis compensation → 503
-- [ ] `OrderPersistenceConsumer`: dedup → insert → ack
-- [ ] `GET /orders?userId=`, `GET /admin/stats/{productId}`
-- [ ] Test: order appears in DB within 10s (Awaitility)
-- [ ] Test: same event sent twice → 1 DB row
+- [x] `KafkaConfig`: topics, producer/consumer factories, container factory `AckMode.MANUAL`
+- [x] `OrderEventProducer` with `send().get(timeout)` + Redis compensation → 503
+- [x] `OrderPersistenceConsumer`: dedup → insert → ack
+- [x] `GET /orders?userId=`, `GET /admin/stats/{productId}`
+- [x] Test: order appears in DB within 10s (Awaitility)
+- [x] Test: same event sent twice → 1 DB row
 - **DoD:** tests pass; messages visible in Kafka UI
 
 ### Phase 4 — Notification consumer, retry & DLT
@@ -67,6 +67,38 @@ Newest first. One entry per implementation session.
 - **Issues / open questions:** blockers, new gaps (add to GAPS.md if deferred)
 - **Commit:** `phase-N: ...` (hash)
 -->
+
+### 2026-11-29 — Phase 3
+- **Done:**
+  - `config/KafkaConfig` — `NewTopic` beans `orders.created` and `orders.created.DLT` (3 partitions, replication 1), listener factory `orderContainerFactory` with `AckMode.MANUAL`
+  - Producer/consumer settings in `application.yml` (`spring.kafka.*`): `acks=all`, `enable.idempotence=true`, `max.block.ms=3000`, `JacksonJsonSerializer` / `JacksonJsonDeserializer` (Jackson 3) with a default value type instead of class-name headers, `auto-offset-reset: earliest`
+  - `config/FlashSaleProperties.Kafka` — topic names, partitions, `send-timeout: 5s`, `dedup-ttl: 24h`
+  - `messaging/OrderCreatedEvent` (record), `messaging/OrderEventProducer` (`send(topic, userId, event).get(timeout)`; any failure → `EventPublishException`)
+  - `service/OrderService` — publishes after reserving; on `EventPublishException` calls `StockService.release` and returns 503 `ORDER_NOT_PUBLISHED`
+  - `scripts/release_stock.lua` + `StockService.release` (SREM buyer, INCR stock only if the user was a buyer) and `StockService.buyerCount`
+  - `persistence/OrderEntity`, `persistence/OrderRepository`
+  - `messaging/OrderPersistenceConsumer` (group `order-service`) — Redis `SET NX processed:order:{id}` → INSERT → `ack.acknowledge()`; `DataIntegrityViolationException` is logged as a duplicate and acked
+  - `GET /orders?userId=` (newest first), `GET /admin/stats/{productId}` (`remaining`, `buyers`, `ordersInDb`; 404 for an unknown sale)
+- **Tests:** `./mvnw clean test` → 25 run, 0 failures, 0 errors (22 at first, then 3 more for the fix below; 4 consecutive green runs of the 22 before that). New: `OrderPersistenceIntegrationTest` (order in DB ≤ 10s via Awaitility, then `GET /orders` and stats; same event twice → 1 row; duplicate caught by the DB constraint when the Redis key is gone; stats 404), `OrderServiceTest` (Mockito: publish failure → release + `ORDER_NOT_PUBLISHED`; nothing published when the reservation fails), `OrderEventProducerTest` (sync `KafkaException`, failed future, timeout → all `EventPublishException`), `StockServiceTest` (release restores stock, idempotent, no-op for non-buyers). The 200-thread test now also waits until `ordersInDb = 50`.
+  Manual, against `infra/docker-compose.yml` + `./mvnw spring-boot:run`: 2 orders → 202, then 409 `SOLD_OUT` and 409 `ALREADY_PURCHASED`; stats `remaining 0, buyers 2, ordersInDb 2`. Kafka UI (API): `orders.created` has 3 partitions and the 2 messages; group `order-service` STABLE, lag 0. With Kafka stopped: 503 `ORDER_NOT_PUBLISHED` in ~3s and the unit is back in stock.
+- **Deviations from plan:**
+  - Producer and consumer factories are Spring Boot's, configured in `application.yml`, instead of hand-written beans in `KafkaConfig` (less code; PLAN §5.4 asks for config in yml anyway). `KafkaConfig` defines only the topics and the manual-ack listener factory. The listener factory has its own name, so Phase 4 can add a second one for the notification consumer (GAPS G5).
+  - The DLT topic is created now (PLAN §3.3 lists it with the topics); nothing reads or writes it until Phase 4.
+  - Compensation is a Lua script that gives stock back only if the user was still a buyer, so a repeated release can't add stock. PLAN said "INCR stock, SREM buyer".
+  - Bug found during the manual check and fixed: with the broker down, `KafkaTemplate.send()` blocked for `max.block.ms` (default 60s) and then **threw** instead of returning a failed future. The producer caught only future failures, so the client got 500 after 60s and the reserved unit was never given back. Now every exception from `send()` becomes `EventPublishException`, and `max.block.ms` is 3000.
+- **Issues / open questions:**
+  - Known gaps that are now live code, left as planned: G1 (dedup key set before the insert), G2 (a timed-out send may still be written; the cap on `max.block.ms` does not change that), G6 (order consumer has the default error handler), G7 (no poison-pill protection).
+  - Re-buying after an admin reset (`resetClearsBuyers` test) returns 202, but the second order is rejected by `uq_user_product` and never stored. That's GAPS G3 seen from the API side.
+  - Hibernate logs the expected unique-constraint violations at ERROR (`org.hibernate.orm.jdbc.error`), even though the consumer handles them. Left as is so real SQL errors stay visible.
+  - Build environment: the IDE's Eclipse-based Java language server (jdtls) compiles into `target/classes` **without Lombok**, which made a later `./mvnw spring-boot:run` fail with "constructor … required: no arguments". `./mvnw clean …` fixes it. It also recreates `.classpath`, `.factorypath`, `.settings/` and now `bin/` (all untracked, not committed).
+- **Commit:** `phase-3: kafka producer & order persistence consumer` (hash: see `git log`)
+
+### 2026-11-29 — Phase 2 reviewed
+- **Done:** user approved Phase 2 → ✅. The Phase 2 commit was amended after the log entry below (it now also contains a one-line `documents/LEARNINGS.md` change) and pushed; its hash is now `a249cd3`.
+- **Tests:** n/a.
+- **Deviations from plan:** none.
+- **Issues / open questions:** none.
+- **Commit:** included in the Phase 3 commit.
 
 ### 2026-11-25 — Phase 2
 - **Done:**

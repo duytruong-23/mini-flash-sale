@@ -8,7 +8,8 @@ public enum ErrorCode {
     SALE_NOT_FOUND(HttpStatus.NOT_FOUND, "Sale not found"),
     SOLD_OUT(HttpStatus.CONFLICT, "Sold out"),
     ALREADY_PURCHASED(HttpStatus.CONFLICT, "Already purchased"),
-    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests");
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests"),
+    ORDER_NOT_PUBLISHED(HttpStatus.SERVICE_UNAVAILABLE, "Order could not be placed");
 
     private final HttpStatus status;
     private final String title;

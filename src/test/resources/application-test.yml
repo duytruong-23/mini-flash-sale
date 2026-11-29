@@ -6,11 +6,6 @@ server:
     # makes some of them fail with "connection refused" on Windows.
     accept-count: 500
 
-spring:
-  kafka:
-    consumer:
-      auto-offset-reset: earliest
-
 logging:
   level:
     org.testcontainers: INFO
