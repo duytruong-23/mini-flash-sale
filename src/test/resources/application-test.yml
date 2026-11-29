@@ -1,11 +1,5 @@
 # Profile for integration tests. Connection details (datasource, Redis, Kafka) are
 # injected from Testcontainers via @ServiceConnection — see TestcontainersConfiguration.
-server:
-  tomcat:
-    # The concurrency test opens 200 connections at once; the default accept queue (100)
-    # makes some of them fail with "connection refused" on Windows.
-    accept-count: 500
-
 logging:
   level:
     org.testcontainers: INFO

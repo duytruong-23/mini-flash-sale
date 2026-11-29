@@ -13,3 +13,6 @@ Thumbs.db
 
 ### Claude Code (local, per-user settings) ###
 .claude/settings.local.json
+
+### Load test output ###
+load-test/last-run.json

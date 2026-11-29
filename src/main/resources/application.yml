@@ -1,3 +1,9 @@
+server:
+  tomcat:
+    # Flash-sale traffic opens many connections at once (k6: 1000 VUs). With the default
+    # accept queue (100) connections beyond it are refused. The OS may cap this value.
+    accept-count: 1000
+
 spring:
   application:
     name: mini-flash-sale

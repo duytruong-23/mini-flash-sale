@@ -10,8 +10,8 @@
 | 1     | Project setup & infrastructure     | ✅     | `phase-1: project setup & infrastructure` (+ 4 follow-ups) |
 | 2     | Redis: stock & rate limit          | ✅     | `phase-2: redis stock reservation & rate limit` |
 | 3     | Kafka producer & Order consumer    | ✅     | `phase-3: kafka producer & order persistence consumer` |
-| 4     | Notification consumer, retry & DLT | 🟡 awaiting review | `phase-4: notification consumer with retry & DLT` |
-| 5     | Load test & README                 | ⬜     |        |
+| 4     | Notification consumer, retry & DLT | ✅     | `phase-4: notification consumer with retry & DLT` |
+| 5     | Load test & README                 | 🟡 awaiting review | `phase-5: k6 load test, verify script & README` |
 
 ## Checklist
 
@@ -50,9 +50,9 @@
 - **DoD:** tests pass; README explains why the Order consumer is unaffected
 
 ### Phase 5 — Load test & README
-- [ ] `load-test/flash-sale.js` (k6): stock 100, 1000 VUs, count 202 / 409 / 429
-- [ ] `scripts/verify.sh`: `remaining = 0`, `buyers = 100`, `ordersInDb = 100`
-- [ ] `README.md`: how to run, architecture, concepts, load-test results, trade-offs
+- [x] `load-test/flash-sale.js` (k6): stock 100, 1000 VUs, count 202 / 409 / 429
+- [x] `scripts/verify.sh`: `remaining = 0`, `buyers = 100`, `ordersInDb = 100`
+- [x] `README.md`: how to run, architecture, concepts, load-test results, trade-offs
 - **DoD:** k6 completes, `verify.sh` passes
 
 ## Log
@@ -67,6 +67,30 @@ Newest first. One entry per implementation session.
 - **Issues / open questions:** blockers, new gaps (add to GAPS.md if deferred)
 - **Commit:** `phase-N: ...` (hash)
 -->
+
+### 2026-11-29 — Phase 5
+- **Done:**
+  - `load-test/flash-sale.js` (k6) — setup creates a sale with stock 100 under a fresh `flash-<timestamp>` productId; 1000 VUs (`per-vu-iterations`, 1 each), unique userId per VU; counters for 202 / 409 `SOLD_OUT` / 409 `ALREADY_PURCHASED` / 429 / other; thresholds: exactly 100 × 202, 0 other, all checks pass, p95 < 5s; `handleSummary` prints a short table and writes `load-test/last-run.json` (gitignored). `BASE_URL`, `STOCK`, `BUYERS`, `PRODUCT_ID` are configurable.
+  - `scripts/verify.sh` — reads `/admin/stats/{productId}` (productId from the argument or `last-run.json`), waits up to 30s for `ordersInDb == buyers`, checks `remaining = 0`, `buyers = 100`, `ordersInDb = 100`; exit 0/1. Plain bash + curl + sed (no jq).
+  - `README.md` — how to run, architecture, Redis keys, API, concepts applied, consumer independence (from Phase 4), load-test instructions and results, trade-offs, project layout.
+  - `application.yml`: `server.tomcat.accept-count: 1000` (moved from the test profile, where it was 500).
+  - GAPS: G3 resolved for the load test (fresh productId); G8 and G11 covered in the README.
+- **Tests:** `./mvnw clean test` → 26 run, 0 failures, 0 errors. Load test (k6 v2.4.0 in Docker against the app on the host, local stack): final script passed 9 of 9 consecutive runs. Each run: 100 × 202, 900 × 409 `SOLD_OUT`, 0 other, ~0.6s, p95 130–150 ms; `verify.sh` PASSED every time. Across all 26 runs (including those during script development), Postgres held exactly 100 orders per sale (2601 persisted = 26 × 100 + 1 from a negative check, 0 duplicates). `verify.sh` negative checks: partly sold sale → exit 1 with FAIL lines; unknown productId → exit 1.
+- **Deviations from plan:**
+  - k6 runs from the official `grafana/k6` Docker image (user's choice; nothing installed on Windows). `BASE_URL=http://host.docker.internal:8080`.
+  - Refused connects are retried in the k6 script (up to 4 retries, short backoff) and counted (`connect_retries`, 0–289 per run). With 1000 simultaneous connects, between 0 and 524 per run were refused before reaching the app, even with `accept-count: 1000`. Likely causes: Docker Desktop port forwarding to the Windows host and the Windows client backlog limit. The app logged no errors. A refused connection never reached the server, so retrying can't double-buy. Thresholds are therefore on each buyer's final outcome rather than `http_req_failed`, and latency is reported for completed requests only. A start-jitter variant was tried first and dropped: 1s jitter removed the refusals but cut concurrency to ~10 requests in flight, and 100–300 ms jitter still had refusals.
+  - First run failed `http_req_failed` because the setup's 201 wasn't in the expected statuses; fixed (201 added).
+- **Issues / open questions:**
+  - The connect-retry workaround is specific to this environment; on Linux, or with k6 running natively, it should usually report 0 retries. Not verified here.
+  - G1, G2, G6, G7, G9 remain open (README trade-offs).
+- **Commit:** `phase-5: k6 load test, verify script & README` (hash: see `git log`)
+
+### 2026-11-29 — Phase 4 reviewed
+- **Done:** user approved Phase 4 → ✅.
+- **Tests:** n/a.
+- **Deviations from plan:** none.
+- **Issues / open questions:** none.
+- **Commit:** included in the Phase 5 commit.
 
 ### 2026-11-29 — Phase 4
 - **Done:**

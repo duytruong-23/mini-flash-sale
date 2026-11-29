@@ -15,10 +15,11 @@
 **Problem:** A timeout on `get()` does not prove the message was not written. The broker may still persist it after we compensated. Another user then takes the restored unit → orders in DB > initial stock.
 **Fix (short term):** make the `get()` timeout longer than producer `delivery.timeout.ms` so the future completes with the producer's own verdict; document residual risk. **Real fix:** Transactional Outbox (already in §6).
 
-### G3. Re-running the load test breaks `verify.sh`
+### G3. Re-running the load test breaks `verify.sh` — ✅ resolved in Phase 5 for the load test
 **Where:** Phase 5 — `POST /admin/sales` resets Redis only.
 **Problem:** Postgres keeps previous orders. On a second run with the same `productId`, `ordersInDb` accumulates and reused userIds hit `uq_user_product`.
 **Fix:** use a fresh `productId` per k6 run (e.g. timestamp suffix), or have the admin reset also delete that product's orders.
+**Done:** k6 uses `flash-<timestamp>` per run, and userIds carry that suffix. The admin reset itself still touches only Redis (a re-buy after a reset gets 202 but is rejected by `uq_user_product`); documented in README trade-offs.
 
 ## Infrastructure / configuration
 
@@ -42,8 +43,8 @@
 
 ## Minor
 
-- **G8.** k6 uses one unique userId per VU, so 429 will always be 0. Fine, but say so in the README.
+- **G8.** k6 uses one unique userId per VU, so 429 will always be 0. Fine, but say so in the README. — ✅ said in README (Load test).
 - **G9.** Rate limiter `INCR` then `EXPIRE` is not atomic. Since the key contains `epochMinute`, the worst case is a key without TTL (memory leak), not a locked-out user. Could use a Lua script or `SET key 0 EX 60 NX` + `INCR`.
 - **G10.** Keep `orders.created.DLT` partitions ≥ source partitions: `DeadLetterPublishingRecoverer` publishes to the same partition number by default.
-- **G11.** Redis has no persistence in compose → restart loses stock and buyers. Enable AOF (`--appendonly yes`) or document it as the main trade-off in the README.
+- **G11.** Redis has no persistence in compose → restart loses stock and buyers. Enable AOF (`--appendonly yes`) or document it as the main trade-off in the README. — documented as the first README trade-off; AOF not enabled.
 - **G12.** ~~Project folder is not a git repo yet~~ — ✅ not an issue: the repo already existed (remote `origin`).
