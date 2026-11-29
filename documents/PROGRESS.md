@@ -11,7 +11,7 @@
 | 2     | Redis: stock & rate limit          | ✅     | `phase-2: redis stock reservation & rate limit` |
 | 3     | Kafka producer & Order consumer    | ✅     | `phase-3: kafka producer & order persistence consumer` |
 | 4     | Notification consumer, retry & DLT | ✅     | `phase-4: notification consumer with retry & DLT` |
-| 5     | Load test & README                 | 🟡 awaiting review | `phase-5: k6 load test, verify script & README` |
+| 5     | Load test & README                 | ✅     | `phase-5: k6 load test, verify script & README` |
 
 ## Checklist
 
@@ -67,6 +67,13 @@ Newest first. One entry per implementation session.
 - **Issues / open questions:** blockers, new gaps (add to GAPS.md if deferred)
 - **Commit:** `phase-N: ...` (hash)
 -->
+
+### 2026-11-29 — Phase 5 reviewed — all phases done
+- **Done:** user approved Phase 5 → ✅. All five phases of PLAN.md are implemented and reviewed. Since the Phase 5 entry: removed the untracked Eclipse files (`bin/`, `.settings/`, `.classpath`, `.factorypath`, `.project`) and the README's Eclipse tip (commit `docs: drop Eclipse language-server tip from README`). The jdtls-lsp Claude Code plugin that generated them is disabled in the user's Claude Code settings (outside the repo).
+- **Tests:** n/a (last run: `./mvnw clean test` → 26 run, 0 failures, 0 errors).
+- **Deviations from plan:** none.
+- **Issues / open questions:** open gaps G1, G2, G6, G7, G9 (see GAPS.md and README trade-offs) are the natural next iteration.
+- **Commit:** not committed yet.
 
 ### 2026-11-29 — Phase 5
 - **Done:**
