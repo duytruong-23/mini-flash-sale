@@ -48,3 +48,4 @@
 - **G10.** Keep `orders.created.DLT` partitions ≥ source partitions: `DeadLetterPublishingRecoverer` publishes to the same partition number by default.
 - **G11.** Redis has no persistence in compose → restart loses stock and buyers. Enable AOF (`--appendonly yes`) or document it as the main trade-off in the README. — documented as the first README trade-off; AOF not enabled.
 - **G12.** ~~Project folder is not a git repo yet~~ — ✅ not an issue: the repo already existed (remote `origin`).
+- **G13.** `RateLimiter.check` computes `epochSecond / window.toSeconds()`. A `flashsale.rate-limit.window` under 1 s (e.g. `500ms`, or a bare `60`, which binds as 60 ms) gives `toSeconds() == 0` → `ArithmeticException` on every order request. Found while writing `documents/config/rate-limit.md` (2026-12-14). Fix: validate `window >= 1s` at startup (`@Validated` + a check in the `RateLimit` record), or compute the index in milliseconds.
