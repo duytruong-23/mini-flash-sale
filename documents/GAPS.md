@@ -41,6 +41,17 @@
 **Problem:** An undeserializable record makes the consumer fail in a loop.
 **Fix:** wrap value deserializer in `ErrorHandlingDeserializer` (delegate `JacksonJsonDeserializer`).
 
+## Missing features
+
+### G14. No reconciliation between Redis stock and PostgreSQL orders
+**Where:** nothing compares the two stores automatically; only `GET /admin/stats/{productId}` and `scripts/verify.sh`, both manual.
+**Problem:** Redis and Postgres can drift apart unnoticed: a buyer in Redis with no order row (G1, G6), or an order row with no buyer in Redis (G2, or a Redis restart, G11).
+**Fix:** a scheduled job that compares buyers in Redis with orders in Postgres per product and logs a WARN on a mismatch.
+- Ignore recent orders: a reservation whose event is still in Kafka is not a mismatch.
+- Persist the initial stock (e.g. a `sales` table). It is not stored anywhere today, so `remaining = initial - orders` can't be checked.
+- With several app instances, take a Redis lock (`SET key token NX PX`, released only by its owner) so one instance runs the job at a time.
+- Report only at first; automatic repair comes later.
+
 ## Minor
 
 - **G8.** k6 uses one unique userId per VU, so 429 will always be 0. Fine, but say so in the README. — ✅ said in README (Load test).
